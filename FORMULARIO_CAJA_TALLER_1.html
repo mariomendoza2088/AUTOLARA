@@ -1,0 +1,489 @@
+<!-- Formulario de caja - Taller. Se abre en el navegador (PC, tablet o celular).
+     Las filas que generes se pegan en la hoja PANEL de tu Excel. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formulario de Caja · Taller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#080808; --card:#0f0f10; --line:rgba(255,255,255,.12);
+    --ink:#ffffff; --mut:rgba(255,255,255,.62);
+    --accent:#34d399;            /* cambia segun modo */
+    --accent-deep:#0b3d2e;
+    --field:rgba(255,255,255,.06);
+    --efectivo:#ffffff; --yape:#7a2f95; --plin:#16a34a; --transf:#e8730c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);font-family:'Outfit',system-ui,sans-serif;color:var(--ink)}
+  body{min-height:100vh;display:flex;justify-content:center;padding:22px 14px 60px}
+  .wrap{width:100%;max-width:640px}
+
+  /* La "ventana" que recolorea segun INGRESO / EGRESO */
+  .window{
+    background:linear-gradient(160deg,var(--accent-deep),#070707 78%);
+    border:1px solid var(--line);border-radius:22px;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+    transition:background .5s ease, box-shadow .5s ease;
+  }
+  body.ingreso{--accent:#34d399;--accent-deep:#0b3d2e}
+  body.egreso {--accent:#fb7185;--accent-deep:#4d1014}
+  body.ingreso .window{box-shadow:0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(52,211,153,.18)}
+  body.egreso  .window{box-shadow:0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(251,113,133,.20)}
+
+  .head{padding:22px 24px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+  .ttl{font-weight:800;font-size:34px;letter-spacing:-.5px;line-height:1;display:flex;align-items:center;gap:12px}
+  .dot{width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 0 16px var(--accent);flex:none}
+  .sub{font-size:12.5px;color:var(--mut);margin-top:6px;letter-spacing:.2px}
+
+  /* Boton toggle (un solo boton que cambia INGRESO <-> EGRESO) */
+  .toggle{
+    border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);
+    border-radius:999px;padding:11px 16px;font-family:inherit;font-weight:700;font-size:13px;
+    cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap;transition:.2s;
+  }
+  .toggle:hover{background:rgba(255,255,255,.12)}
+  .toggle .swap{font-size:15px;opacity:.85}
+  .toggle .now{color:var(--accent)}
+  .head-btns{display:flex;align-items:center;gap:9px;flex:none}
+  .mini{
+    width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.06);
+    color:#fff;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:.16s;flex:none;
+  }
+  .mini:hover{background:rgba(255,255,255,.13)}
+  .mini:active{transform:scale(.94)}
+
+  /* Botón flotante: siempre arriba a la derecha, fijo al hacer scroll */
+  .launcher{
+    position:fixed;top:18px;right:18px;z-index:200;display:none;align-items:center;gap:10px;
+    border:0;border-radius:15px;cursor:pointer;font-family:inherit;font-weight:800;font-size:15px;letter-spacing:.2px;
+    padding:14px 18px;color:#06130e;background:var(--accent);
+    box-shadow:0 7px 0 rgba(0,0,0,.45), 0 14px 30px rgba(0,0,0,.5);
+    transition:transform .07s ease, box-shadow .07s ease, filter .18s;
+  }
+  body.egreso .launcher{color:#1c0709}
+  .launcher .plus{font-size:19px;line-height:1}
+  .launcher .lbadge{background:rgba(0,0,0,.28);color:#fff;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:700;display:none}
+  .launcher:hover{filter:brightness(1.06)}
+  .launcher:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.45), 0 6px 14px rgba(0,0,0,.5)}
+  body.minimized .window, body.minimized .list{display:none}
+  body.minimized .launcher{display:inline-flex;animation:pop .22s cubic-bezier(.2,.8,.3,1.2)}
+  @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+
+  .body{padding:6px 24px 24px}
+  .field{margin-top:15px}
+  .lab{font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut);margin-bottom:9px}
+  input[type=text],input[type=number],input[type=date]{
+    width:100%;background:var(--field);border:1px solid var(--line);border-radius:13px;
+    color:var(--ink);font-family:inherit;font-size:16px;padding:14px 15px;outline:none;transition:.18s;
+  }
+  input::placeholder{color:rgba(255,255,255,.3)}
+  input:focus{border-color:var(--accent);background:rgba(255,255,255,.09)}
+  .row2{display:flex;gap:12px}.row2>div{flex:1}
+
+  .monto-wrap{position:relative}
+  .monto-wrap .cur{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:600;font-size:20px;pointer-events:none}
+  #monto{padding-left:50px;font-size:30px;font-weight:800}
+
+  /* Botones de medio de pago */
+  .pays{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .pay{
+    border:2px solid transparent;border-radius:12px;padding:13px 6px;cursor:pointer;font-family:inherit;
+    font-weight:700;font-size:13.5px;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;
+    transition:transform .08s ease, box-shadow .18s ease, filter .18s; position:relative; user-select:none;
+  }
+  .pay:active{transform:translateY(2px) scale(.99)}
+  .pay .chk{opacity:0;font-size:13px;width:0;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);transition:.15s}
+  .pay.sel .chk{opacity:1;width:auto}
+  /* seleccionado = como un botón físico presionado: su propio color se oscurece, contorno y check blancos */
+  .pay.sel{
+    box-shadow:0 0 0 3px #fff, inset 0 0 0 999px rgba(0,0,0,.24), 0 6px 16px rgba(0,0,0,.4);
+    transform:translateY(1px);
+  }
+  .pay[data-v="Efectivo"]{background:var(--efectivo);color:#101010;border-color:rgba(0,0,0,.15)}
+  .pay[data-v="Yape"]{background:var(--yape)}
+  .pay[data-v="Plin"]{background:var(--plin)}
+  .pay[data-v="Transferencia"]{background:var(--transf)}
+
+  /* Categoria en cascada */
+  .cat-trigger{
+    width:100%;text-align:left;background:var(--field);border:1px solid var(--line);border-radius:13px;
+    color:var(--ink);font-family:inherit;font-size:16px;padding:14px 15px;cursor:pointer;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;transition:.18s;
+  }
+  .cat-trigger:hover{background:rgba(255,255,255,.09)}
+  .cat-trigger.placeholder{color:rgba(255,255,255,.42)}
+  .cat-trigger .car{color:var(--accent);font-size:13px}
+  .cat-shell{position:relative}
+  .cat-menu{
+    position:absolute;z-index:40;left:0;right:0;margin-top:8px;background:#141416;
+    border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:0 20px 50px rgba(0,0,0,.6);
+    display:flex;gap:8px;
+  }
+  .cat-menu.hidden{display:none}
+  .cat-col{flex:0 0 42%;display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto}
+  .cat-pane{
+    flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;
+    border-left:1px solid var(--line);padding-left:7px;
+  }
+  .cat-glabel{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:10px;
+    cursor:pointer;font-weight:600;font-size:14px;color:var(--ink);transition:.12s;white-space:nowrap;
+  }
+  .cat-glabel:hover{background:rgba(255,255,255,.07)}
+  .cat-glabel.active{background:rgba(255,255,255,.12)}
+  .cat-glabel .arr{color:var(--accent);font-size:14px}
+  .cat-item{
+    display:block;width:100%;text-align:left;background:transparent;border:0;color:#e8e8ea;
+    font-family:inherit;font-size:14px;padding:11px 12px;border-radius:9px;cursor:pointer;transition:.12s;line-height:1.25;
+  }
+  .cat-item:hover{background:var(--accent);color:#06140f}
+  body.egreso .cat-item:hover{color:#1a0708}
+  .cat-pane .hintp{color:var(--mut);font-size:12.5px;padding:11px 12px}
+
+  /* En pantallas angostas el panel pasa debajo de los grupos */
+  @media (max-width:560px){
+    .cat-menu{flex-direction:column;gap:6px}
+    .cat-col{flex:none}
+    .cat-pane{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:6px;max-height:220px}
+    .cat-glabel{white-space:normal}
+  }
+
+  .add{
+    margin-top:22px;width:100%;border:0;border-radius:15px;cursor:pointer;font-family:inherit;font-weight:800;
+    font-size:17px;letter-spacing:.3px;padding:17px;color:#06130e;background:var(--accent);
+    box-shadow:0 7px 0 rgba(0,0,0,.45), 0 14px 26px rgba(0,0,0,.4);
+    transition:transform .07s cubic-bezier(.3,.7,.4,1), box-shadow .07s ease, filter .18s;
+  }
+  body.egreso .add{color:#1c0709}
+  .add:hover{filter:brightness(1.06)}
+  .add:active{
+    transform:translateY(7px);
+    box-shadow:0 0 0 rgba(0,0,0,.45), 0 5px 12px rgba(0,0,0,.4);
+    filter:brightness(.96);
+  }
+  .hint{font-size:11.5px;color:var(--mut);text-align:center;margin-top:11px;line-height:1.5}
+
+  /* Lista de movimientos cargados */
+  .list{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .list-h{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .list-h b{font-size:14px;letter-spacing:.4px}
+  .list-h .cnt{font-size:12px;color:var(--mut)}
+  .empty{padding:26px 18px;color:var(--mut);font-size:13.5px;text-align:center}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
+  th{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut);font-weight:600}
+  td.r,th.r{text-align:right;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12px}
+  .pill .pd{width:8px;height:8px;border-radius:50%}
+  .pi{color:#34d399}.pi .pd{background:#34d399}
+  .pe{color:#fb7185}.pe .pd{background:#fb7185}
+  .del{background:transparent;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:4px 6px;border-radius:7px}
+  .del:hover{color:#fb7185;background:rgba(251,113,133,.1)}
+  .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,255,255,.07)}
+  .totals div{background:var(--card);padding:13px 14px}
+  .totals .k{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut)}
+  .totals .v{font-size:16px;font-weight:700;margin-top:3px}
+  .v.ing{color:#34d399}.v.egr{color:#fb7185}
+  .acts{display:flex;flex-wrap:wrap;gap:10px;padding:15px 18px;border-top:1px solid var(--line)}
+  .btn2{flex:1;min-width:140px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);
+    font-family:inherit;font-weight:600;font-size:13.5px;padding:12px;border-radius:11px;cursor:pointer;transition:.16s}
+  .btn2:hover{background:rgba(255,255,255,.12)}
+  .btn2.primary{background:#fff;color:#111;border-color:#fff}
+  .btn2.primary:hover{filter:brightness(.93)}
+  .paste-note{font-size:12px;color:var(--mut);line-height:1.6;padding:0 18px 18px}
+  .paste-note b{color:var(--ink)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#fff;color:#111;
+    font-weight:700;font-size:14px;padding:13px 22px;border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+
+<button id="launcher" class="launcher" title="Desplegar formulario de caja">
+  <span class="plus">＋</span> Caja <span class="lbadge" id="lbadge"></span>
+</button>
+
+<div class="wrap">
+  <div class="window">
+    <div class="head">
+      <div>
+        <div class="ttl"><span class="dot"></span><span id="title">INGRESO</span></div>
+        <div class="sub">Registro de caja · Taller automotriz</div>
+      </div>
+      <div class="head-btns">
+        <button class="toggle" id="toggle" title="Cambiar entre ingreso y egreso">
+          <span class="swap">⇄</span> Cambiar a <span class="now" id="otherLabel">EGRESO</span>
+        </button>
+        <button class="mini" id="mini" title="Minimizar formulario">–</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="row2">
+        <div class="field" style="margin-top:8px">
+          <div class="lab">Fecha</div>
+          <input type="date" id="fecha">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <div class="lab">N° Comprob. / Placa</div>
+          <input type="text" id="placa" placeholder="Opcional">
+        </div>
+      </div>
+
+      <div class="field cat-shell">
+        <div class="lab">Categoría</div>
+        <button class="cat-trigger placeholder" id="catBtn">
+          <span id="catText">Seleccionar categoría</span><span class="car">▾</span>
+        </button>
+        <div class="cat-menu hidden" id="catMenu"></div>
+      </div>
+
+      <div class="field">
+        <div class="lab">Medio de pago</div>
+        <div class="pays" id="pays">
+          <div class="pay" data-v="Efectivo"><span class="chk">✓</span>Efectivo</div>
+          <div class="pay" data-v="Yape"><span class="chk">✓</span>Yape</div>
+          <div class="pay" data-v="Plin"><span class="chk">✓</span>Plin</div>
+          <div class="pay" data-v="Transferencia"><span class="chk">✓</span>Transferencia</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lab">Concepto / Detalle</div>
+        <input type="text" id="concepto" placeholder="Ej. Cambio de aceite, compra de filtros…">
+      </div>
+
+      <div class="field">
+        <div class="lab">Monto</div>
+        <div class="monto-wrap">
+          <span class="cur">S/</span>
+          <input type="number" id="monto" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+        </div>
+      </div>
+
+      <button class="add" id="add">Agregar movimiento</button>
+      <div class="hint">Se guarda en la lista de abajo. Cuando termines, copia las filas o descarga el Excel para pegarlas en tu hoja PANEL.</div>
+    </div>
+  </div>
+
+  <div class="list">
+    <div class="list-h"><b>Movimientos cargados</b><span class="cnt" id="cnt">0 movimientos</span></div>
+    <div id="listBody"><div class="empty">Aún no hay movimientos. Llena el formulario y presiona “Agregar movimiento”.</div></div>
+    <div class="totals">
+      <div><div class="k">Ingresos</div><div class="v ing" id="tIng">S/ 0.00</div></div>
+      <div><div class="k">Egresos</div><div class="v egr" id="tEgr">S/ 0.00</div></div>
+      <div><div class="k">Neto</div><div class="v" id="tNet">S/ 0.00</div></div>
+    </div>
+    <div class="acts">
+      <button class="btn2" id="copyLast">Copiar última fila</button>
+      <button class="btn2" id="copyAll">Copiar todas</button>
+      <button class="btn2 primary" id="dl">Descargar Excel</button>
+    </div>
+    <div class="paste-note">
+      <b>Cómo pegar en tu Excel:</b> abre la hoja <b>PANEL</b>, haz clic en la primera celda vacía de la columna
+      <b>FECHA</b> y pega (Ctrl+V). Las columnas N°, Ingreso, Egreso y Saldo se llenan solas.
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- Categorías (etiqueta visible / valor exacto de la hoja PANEL) ----
+const CATS = {
+  Ingreso: [
+    ["Servicios", [["Mano de obra / servicio","Mano de obra / servicio"],["Servicio de diagnóstico","Servicio de diagnostico"]]],
+    ["Ventas",    [["Venta de repuestos","Venta de repuestos"]]],
+    ["Cobros",    [["Cobro a crédito","Cobro a credito"],["Adelanto de cliente","Adelanto de cliente"]]],
+    ["Otros",     [["Otros ingresos","Otros ingresos"]]],
+  ],
+  Egreso: [
+    ["Compras / inventario", [["Compra de repuestos / mercadería","Compra de repuestos / mercaderia"],["Compra de insumos / consumibles","Compra de insumos / consumibles"]]],
+    ["Personal",             [["Sueldos y personal","Sueldos y personal"]]],
+    ["Local y servicios",    [["Alquiler del local","Alquiler del local"],["Servicios básicos (luz, agua)","Servicios basicos (luz, agua)"],["Internet / teléfono","Internet / telefono"],["Mantenimiento del taller","Mantenimiento del taller"]]],
+    ["Operación",            [["Combustible / movilidad","Combustible / movilidad"],["Herramientas y equipos","Herramientas y equipos"]]],
+    ["Administración",       [["Gasto administrativo","Gasto administrativo"],["Publicidad y marketing","Publicidad y marketing"]]],
+    ["Impuestos y finanzas", [["Impuestos y tributos (SUNAT)","Impuestos y tributos (SUNAT)"],["Comisiones bancarias / Yape-Plin","Comisiones bancarias / Yape-Plin"],["Préstamos e intereses","Prestamos e intereses"]]],
+    ["Dueño",                [["Retiro del dueño","Retiro del dueno"]]],
+    ["Otros",                [["Otros egresos","Otros egresos"]]],
+  ]
+};
+
+let tipo = "Ingreso";          // estado actual
+let medio = null;              // medio seleccionado
+let catValue = null, catLabel = null;
+const rows = [];               // movimientos cargados (en memoria)
+
+const $ = s => document.querySelector(s);
+const hasHover = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+
+// fecha por defecto = hoy
+(function(){const d=new Date();const z=n=>String(n).padStart(2,"0");$("#fecha").value=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;})();
+
+function applyMode(){
+  document.body.classList.toggle("ingreso", tipo==="Ingreso");
+  document.body.classList.toggle("egreso",  tipo==="Egreso");
+  $("#title").textContent = tipo.toUpperCase();
+  $("#otherLabel").textContent = tipo==="Ingreso" ? "EGRESO" : "INGRESO";
+  // al cambiar de tipo, las categorías cambian: reiniciamos selección
+  catValue=catLabel=null;
+  $("#catText").textContent="Seleccionar categoría";
+  $("#catBtn").classList.add("placeholder");
+  buildCatMenu();
+}
+
+function buildCatMenu(){
+  const m=$("#catMenu"); m.innerHTML="";
+  const col=document.createElement("div"); col.className="cat-col";
+  const pane=document.createElement("div"); pane.className="cat-pane";
+  pane.innerHTML='<div class="hintp">Elige una categoría →</div>';
+
+  CATS[tipo].forEach(([g, subs])=>{
+    const lab=document.createElement("div"); lab.className="cat-glabel";
+    lab.innerHTML=`<span>${g}</span><span class="arr">›</span>`;
+    const fill=()=>{
+      col.querySelectorAll(".cat-glabel").forEach(x=>x.classList.remove("active"));
+      lab.classList.add("active");
+      pane.innerHTML="";
+      subs.forEach(([disp,val])=>{
+        const it=document.createElement("button"); it.className="cat-item"; it.textContent=disp;
+        it.addEventListener("click",e=>{e.stopPropagation();selectCat(disp,val);});
+        pane.appendChild(it);
+      });
+    };
+    // se despliega al pasar el cursor (mouse) y al tocar (móvil)
+    lab.addEventListener("mouseenter",fill);
+    lab.addEventListener("click",e=>{e.stopPropagation();fill();});
+    col.appendChild(lab);
+  });
+  m.appendChild(col); m.appendChild(pane);
+  // mostrar de una vez las subcategorías del primer grupo
+  const first=col.querySelector(".cat-glabel"); if(first) first.dispatchEvent(new Event("mouseenter"));
+}
+
+function selectCat(disp,val){
+  catValue=val; catLabel=disp;
+  $("#catText").textContent=disp;
+  $("#catBtn").classList.remove("placeholder");
+  closeMenu();
+}
+function openMenu(){$("#catMenu").classList.remove("hidden");}
+function closeMenu(){$("#catMenu").classList.add("hidden");}
+
+$("#catBtn").addEventListener("click",e=>{
+  e.stopPropagation();
+  $("#catMenu").classList.contains("hidden")?openMenu():closeMenu();
+});
+document.addEventListener("click",e=>{ if(!e.target.closest(".cat-shell")) closeMenu(); });
+
+// toggle INGRESO/EGRESO
+$("#toggle").addEventListener("click",()=>{ tipo = tipo==="Ingreso" ? "Egreso" : "Ingreso"; applyMode(); });
+
+// minimizar / desplegar la interfaz
+$("#mini").addEventListener("click",()=>{ document.body.classList.add("minimized"); });
+$("#launcher").addEventListener("click",()=>{ document.body.classList.remove("minimized"); });
+
+// medio de pago
+$("#pays").addEventListener("click",e=>{
+  const b=e.target.closest(".pay"); if(!b) return;
+  medio=b.dataset.v;
+  document.querySelectorAll(".pay").forEach(p=>p.classList.toggle("sel",p===b));
+});
+
+// formato moneda
+const fmt = n => "S/ "+ (Number(n)||0).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
+function ddmmyyyy(iso){const [y,m,d]=iso.split("-");return `${d}/${m}/${y}`;}
+
+// agregar movimiento
+$("#add").addEventListener("click",()=>{
+  const monto=parseFloat($("#monto").value);
+  if(!catValue) return toast("Elige una categoría");
+  if(!medio)    return toast("Elige el medio de pago");
+  if(!(monto>0))return toast("Ingresa un monto válido");
+  rows.push({
+    fechaISO:$("#fecha").value || new Date().toISOString().slice(0,10),
+    tipo, categoria:catValue, medio,
+    concepto:$("#concepto").value.trim(),
+    placa:$("#placa").value.trim(),
+    monto
+  });
+  // limpiar para el siguiente (se mantiene tipo y medio)
+  $("#monto").value=""; $("#concepto").value=""; $("#placa").value="";
+  catValue=catLabel=null;$("#catText").textContent="Seleccionar categoría";$("#catBtn").classList.add("placeholder");
+  render(); $("#monto").focus();
+  toast("Movimiento agregado");
+});
+
+function render(){
+  $("#cnt").textContent = rows.length + (rows.length===1?" movimiento":" movimientos");
+  const body=$("#listBody");
+  if(!rows.length){ body.innerHTML='<div class="empty">Aún no hay movimientos. Llena el formulario y presiona “Agregar movimiento”.</div>'; }
+  else{
+    let h='<table><thead><tr><th>#</th><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Medio</th><th>Concepto</th><th class="r">Monto</th><th></th></tr></thead><tbody>';
+    rows.forEach((r,i)=>{
+      const cls=r.tipo==="Ingreso"?"pi":"pe";
+      h+=`<tr>
+        <td>${i+1}</td>
+        <td>${ddmmyyyy(r.fechaISO)}</td>
+        <td><span class="pill ${cls}"><span class="pd"></span>${r.tipo}</span></td>
+        <td>${r.categoria}</td>
+        <td>${r.medio}</td>
+        <td>${r.concepto||"—"}</td>
+        <td class="r">${fmt(r.monto)}</td>
+        <td><button class="del" data-i="${i}" title="Eliminar">✕</button></td>
+      </tr>`;
+    });
+    h+='</tbody></table>'; body.innerHTML=h;
+  }
+  const ing=rows.filter(r=>r.tipo==="Ingreso").reduce((a,b)=>a+b.monto,0);
+  const egr=rows.filter(r=>r.tipo==="Egreso").reduce((a,b)=>a+b.monto,0);
+  $("#tIng").textContent=fmt(ing);$("#tEgr").textContent=fmt(egr);
+  $("#tNet").textContent=fmt(ing-egr); $("#tNet").style.color=(ing-egr)<0?"#fb7185":"#34d399";
+  const lb=$("#lbadge"); if(rows.length){lb.textContent=rows.length;lb.style.display="inline-block";} else {lb.style.display="none";}
+}
+$("#listBody").addEventListener("click",e=>{
+  const b=e.target.closest(".del"); if(!b) return;
+  rows.splice(+b.dataset.i,1); render();
+});
+
+// ---- Copiar / descargar (columnas B..H de la hoja PANEL) ----
+function rowToTSV(r){ // FECHA, TIPO, CATEGORIA, MEDIO, CONCEPTO, COMPROB/PLACA, MONTO
+  return [ddmmyyyy(r.fechaISO), r.tipo, r.categoria, r.medio, r.concepto, r.placa, r.monto].join("\t");
+}
+function copyText(txt,msg){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast(msg)).catch(()=>fallbackCopy(txt,msg));
+  } else fallbackCopy(txt,msg);
+}
+function fallbackCopy(txt,msg){
+  const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast(msg);}catch(e){toast("No se pudo copiar");}
+  document.body.removeChild(ta);
+}
+$("#copyLast").addEventListener("click",()=>{ if(!rows.length)return toast("No hay movimientos"); copyText(rowToTSV(rows[rows.length-1]),"Última fila copiada"); });
+$("#copyAll").addEventListener("click",()=>{ if(!rows.length)return toast("No hay movimientos"); copyText(rows.map(rowToTSV).join("\n"),rows.length+" filas copiadas"); });
+
+$("#dl").addEventListener("click",()=>{
+  if(!rows.length) return toast("No hay movimientos");
+  if(typeof XLSX==="undefined") return toast("Usa “Copiar” (Excel no cargó)");
+  const header=["FECHA","TIPO","CATEGORIA","MEDIO DE PAGO","CONCEPTO / DETALLE","N° COMPROB. / PLACA","MONTO (S/)"];
+  const aoa=[header];
+  rows.forEach(r=>{
+    const [y,m,d]=r.fechaISO.split("-");
+    aoa.push([new Date(+y,+m-1,+d), r.tipo, r.categoria, r.medio, r.concepto, r.placa, r.monto]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true});
+  ws["!cols"]=[{wch:12},{wch:10},{wch:30},{wch:16},{wch:30},{wch:18},{wch:13}];
+  for(let i=2;i<=aoa.length;i++){ const c=ws["A"+i]; if(c){c.t="d";c.z="dd/mm/yyyy";} const m=ws["G"+i]; if(m)m.z="#,##0.00"; }
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Movimientos");
+  XLSX.writeFile(wb,"movimientos_caja.xlsx");
+  toast("Excel descargado");
+});
+
+let tt;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1900);}
+
+applyMode(); render();
+</script>
